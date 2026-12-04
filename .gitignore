@@ -1,0 +1,4 @@
+node_modules/
+*.jks
+*.keystore
+android/app/src/main/assets/public/

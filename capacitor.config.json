@@ -1,0 +1,3 @@
+{ "appId": "th.bizbook.mobile", "appName": "BizBook", "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "plugins": { "SocialLogin": { "providers": { "google": true, "facebook": false, "apple": false, "twitter": false } } } }
