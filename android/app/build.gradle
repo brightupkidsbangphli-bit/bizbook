@@ -22,20 +22,8 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    signingConfigs {
-        release {
-            def ks = System.getenv("BB_KEYSTORE")
-            if (ks) {
-                storeFile file(ks)
-                storePassword System.getenv("BB_KS_PASS")
-                keyAlias "bizbook"
-                keyPassword System.getenv("BB_KS_PASS")
-            }
-        }
-    }
     buildTypes {
         release {
-            signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
