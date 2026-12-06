@@ -783,8 +783,54 @@ function vDash(){
   <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:14px">
    <div class="card"><h3>ลูกหนี้ที่ต้องติดตาม</h3>${openIV.length?`<table>${openIV.sort((a,b)=>(a.due||'').localeCompare(b.due||'')).slice(0,6).map(d=>`<tr class="click" onclick="viewDoc('${d.id}')"><td>${esc(ctName(d.contactId))}<div class="muted" style="font-size:12px">${esc(d.no)} · ครบ ${thDate(d.due)}</div></td><td class="num">${money(ivBalance(d))}<div>${tag(status(d))}</div></td></tr>`).join('')}</table>`:'<div class="empty">ไม่มียอดค้างรับ</div>'}</div>
    <div class="card"><h3>เจ้าหนี้ที่ต้องจ่าย</h3>${openAP.length?`<table>${openAP.slice(0,6).map(e=>`<tr class="click" onclick="openExpense('${e.id}')"><td>${esc(ctName(e.contactId))}<div class="muted" style="font-size:12px">${esc(e.taxInv||e.desc||'')} · ครบ ${thDate(e.due)}</div></td><td class="num">${money(exBalance(e))}<div>${tag(expStatus(e))}</div></td></tr>`).join('')}</table>`:'<div class="empty">ไม่มียอดค้างจ่าย</div>'}</div>
-  </div>`;
+  </div>`+(empty?'':dashCharts());
 }
+/* ================= กราฟวิเคราะห์บนหน้าภาพรวม ================= */
+const CH_COL=['#2563EB','#16A34A','#F59E0B','#DC2626','#7C3AED','#0891B2','#DB2777','#65A30D','#94A3B8'];
+function chLine(series,labels,{h=190,fmt=money0}={}){const W=560,H=h,P={l:56,r:26,t:12,b:28};const all=series.flatMap(s=>s.v);let mn=Math.min(0,...all),mx=Math.max(1,...all);if(mx===mn)mx=mn+1;const pad=(mx-mn)*0.08;mx+=pad;if(mn<0)mn-=pad;
+  const X=i=>P.l+(labels.length<2?0:i*(W-P.l-P.r)/(labels.length-1)),Y=v=>P.t+(mx-v)*(H-P.t-P.b)/(mx-mn);const ticks=[0,1,2,3,4].map(i=>mn+(mx-mn)*i/4);
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;font-family:inherit">${ticks.map(t=>`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="#E5E7EB"/><text x="${P.l-6}" y="${Y(t)+4}" font-size="11" text-anchor="end" fill="#6B7280">${fmtK(t)}</text>`).join('')}
+   ${mn<0?`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="#9CA3AF"/>`:''}
+   ${labels.map((l,i)=>i%Math.ceil(labels.length/12)===0?`<text x="${X(i)}" y="${H-8}" font-size="11" text-anchor="middle" fill="#6B7280">${esc(l)}</text>`:'').join('')}
+   ${series.map(s=>`<polyline fill="none" stroke="${s.c}" stroke-width="2.5" points="${s.v.map((v,i)=>X(i)+','+Y(v)).join(' ')}"/>${s.v.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="${s.c}"><title>${esc(s.n)} ${esc(labels[i])}: ${fmt===money0?'฿':''}${fmt(v)}</title></circle>`).join('')}`).join('')}</svg>`}
+function fmtK(v){const a=Math.abs(v);return (v<0?'-':'')+(a>=1e6?(a/1e6).toFixed(a>=1e7?0:1)+'M':a>=1e3?(a/1e3).toFixed(a>=1e4?0:1)+'K':Math.round(a))}
+function chHBar(rows,{c='#2563EB',onclick}={}){if(!rows.length)return '<div class="empty">ยังไม่มีข้อมูล</div>';const mx=Math.max(1,...rows.map(r=>r.v));
+  return rows.map((r,i)=>`<div ${onclick?`class="click" onclick="${onclick(r)}"`:''} style="margin:7px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.n)}</span><b>฿${money0(r.v)}</b></div><div style="height:8px;background:#EEF2F7;border-radius:4px;margin-top:3px"><div style="height:8px;width:${Math.max(1,r.v/mx*100)}%;background:${r.c||c};border-radius:4px"></div></div></div>`).join('')}
+function chDonut(rows){const tot=rows.reduce((a,r)=>a+r.v,0);if(tot<=0)return '<div class="empty">ยังไม่มีข้อมูล</div>';let a0=-Math.PI/2;const R=70,r=44,cx=80,cy=80;
+  const seg=rows.map((x,i)=>{const a1=a0+2*Math.PI*x.v/tot,big=a1-a0>Math.PI?1:0,p=(ang,rad)=>[cx+rad*Math.cos(ang),cy+rad*Math.sin(ang)];const [x0,y0]=p(a0,R),[x1,y1]=p(a1,R),[x2,y2]=p(a1,r),[x3,y3]=p(a0,r);
+    const d=rows.length===1?`M${cx-R},${cy}a${R},${R} 0 1,0 ${2*R},0a${R},${R} 0 1,0 ${-2*R},0M${cx-r},${cy}a${r},${r} 0 1,1 ${2*r},0a${r},${r} 0 1,1 ${-2*r},0`:`M${x0},${y0}A${R},${R} 0 ${big} 1 ${x1},${y1}L${x2},${y2}A${r},${r} 0 ${big} 0 ${x3},${y3}Z`;a0=a1;
+    return `<path d="${d}" fill="${CH_COL[i%CH_COL.length]}" fill-rule="evenodd"><title>${esc(x.n)}: ฿${money0(x.v)} (${(x.v/tot*100).toFixed(1)}%)</title></path>`}).join('');
+  return `<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><svg viewBox="0 0 160 160" style="width:150px;flex-shrink:0">${seg}<text x="80" y="76" text-anchor="middle" font-size="11" fill="#6B7280">รวม</text><text x="80" y="94" text-anchor="middle" font-size="14" font-weight="700" fill="#111827">${fmtK(tot)}</text></svg>
+   <div style="flex:1;min-width:160px;font-size:13px">${rows.map((x,i)=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:2px 0"><span style="display:flex;gap:6px;align-items:center;min-width:0"><i style="width:10px;height:10px;border-radius:2px;background:${CH_COL[i%CH_COL.length]};flex-shrink:0"></i><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.n)}</span></span><span class="muted">${(x.v/tot*100).toFixed(0)}%</span></div>`).join('')}</div></div>`}
+function dashCharts(){
+  const ms=lastMonths(12),labels=ms.map(thMonth),from=ms[0]+'-01',to=monthEnd(ms[ms.length-1]);
+  const plm=ms.map(m=>pl(m+'-01',monthEnd(m)));
+  const cashS=ms.map(m=>{const B=balances(null,monthEnd(m)<today()?monthEnd(m):today());return moneyAccs().reduce((a,x)=>a+((B[x.code]||{}).bal||0),0)});
+  // ยอดขายตามลูกค้า (ก่อน VAT, หักลดหนี้)
+  const byCt={};list('docs').filter(live).forEach(d=>{if(d.date<from||d.date>to)return;if(d.type==='IV'||d.type==='DB'||d.type==='CN'){const s=d.type==='CN'?-1:1;byCt[d.contactId]=(byCt[d.contactId]||0)+s*calcDoc(d).base}});
+  const topCt=Object.entries(byCt).map(([id,v])=>({id,n:ctName(id),v:r2(v)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v).slice(0,6);
+  // ค่าใช้จ่ายตามหมวดบัญชี (รวมต้นทุนขาย)
+  const byAcc={};journal().forEach(e=>{if(e.date<from||e.date>to)return;e.lines.forEach(l=>{const a=A(l.acc);if(a&&a.type==='expense')byAcc[l.acc]=(byAcc[l.acc]||0)+l.dr-l.cr})});
+  let ex=Object.entries(byAcc).map(([k,v])=>({n:A(k).name,v:r2(v)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);if(ex.length>7){const o=ex.slice(6).reduce((a,x)=>a+x.v,0);ex=ex.slice(0,6).concat([{n:'อื่น ๆ',v:o}])}
+  // อายุลูกหนี้
+  const bk=[['ยังไม่ถึงกำหนด',0,'#16A34A'],['เกิน 1–30 วัน',0,'#F59E0B'],['เกิน 31–60 วัน',0,'#F97316'],['เกิน 61–90 วัน',0,'#DC2626'],['เกิน 90 วัน',0,'#7F1D1D']];
+  list('docs').filter(d=>d.type==='IV'&&live(d)).forEach(d=>{const b=ivBalance(d);if(b<=0.005)return;const days=d.due?Math.floor((new Date(today())-new Date(d.due))/864e5):0;bk[days<=0?0:days<=30?1:days<=60?2:days<=90?3:4][1]+=b});
+  // ต้นทุนขาย / กำไรขั้นต้น (ถ้ามีต้นทุนขาย)
+  const gp=ms.map(m=>{let rev=0,cogs=0;journal().forEach(e=>{if(ym(e.date)!==m)return;e.lines.forEach(l=>{const a=A(l.acc);if(!a)return;if(a.type==='revenue')rev+=l.cr-l.dr;else if(a.type==='expense'&&String(l.acc).startsWith('51'))cogs+=l.dr-l.cr})});return {rev,cogs}});
+  const hasCogs=gp.some(x=>x.cogs);
+  const stk=stockProds().map(p=>({n:p.name,v:stockOf(p.id).val})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v).slice(0,6);
+  return `<h2 style="margin:22px 0 10px;font-size:18px">📊 กราฟวิเคราะห์ <span class="muted" style="font-size:13px;font-weight:400">12 เดือนล่าสุด (${thMonth(ms[0])} – ${thMonth(ms[11])})</span></h2>
+  <div class="grid chgrid" style="grid-template-columns:repeat(auto-fit,minmax(420px,1fr))">
+   <div class="card"><h3>กำไรสุทธิรายเดือน</h3>${chLine([{n:'รายได้',v:plm.map(x=>x.rev),c:'#16A34A'},{n:'ค่าใช้จ่าย',v:plm.map(x=>x.exp),c:'#F08A8A'},{n:'กำไรสุทธิ',v:plm.map(x=>x.net),c:'#2563EB'}],labels)}
+    <div class="legend"><span><i style="background:#16A34A"></i>รายได้</span><span><i style="background:#F08A8A"></i>ค่าใช้จ่าย</span><span><i style="background:#2563EB"></i>กำไรสุทธิ</span></div></div>
+   <div class="card"><h3>เงินสดและเงินฝากคงเหลือ (สิ้นเดือน)</h3>${chLine([{n:'เงินสด/เงินฝาก',v:cashS,c:'#0891B2'}],labels)}
+    <div class="legend"><span><i style="background:#0891B2"></i>ยอดคงเหลือ ณ สิ้นเดือน</span></div></div>
+   <div class="card"><h3>ลูกค้ายอดขายสูงสุด (ก่อน VAT)</h3>${chHBar(topCt,{c:'#2563EB'})}</div>
+   <div class="card"><h3>ค่าใช้จ่ายแยกตามหมวด</h3>${chDonut(ex)}</div>
+   <div class="card"><h3>อายุลูกหนี้คงค้าง</h3>${bk.some(b=>b[1]>0.005)?chHBar(bk.map(b=>({n:b[0],v:r2(b[1]),c:b[2]}))):'<div class="empty">ไม่มียอดค้างรับ</div>'}<div class="muted" style="font-size:12px;margin-top:6px"><a href="#aging">ดูรายงานลูกหนี้ / เจ้าหนี้</a></div></div>
+   ${hasCogs?`<div class="card"><h3>กำไรขั้นต้น (%) รายเดือน</h3>${chLine([{n:'อัตรากำไรขั้นต้น %',v:gp.map(x=>x.rev?r2((x.rev-x.cogs)/x.rev*100):0),c:'#7C3AED'}],labels,{fmt:v=>(+v).toFixed(1)+'%'})}<div class="legend"><span><i style="background:#7C3AED"></i>(รายได้ − ต้นทุนขาย) ÷ รายได้</span></div></div>`
+     :stk.length?`<div class="card"><h3>มูลค่าสต็อกคงเหลือ</h3>${chHBar(stk,{c:'#F59E0B'})}</div>`:''}
+  </div>`}
 
 /* ================= document lists ================= */
 const LIST_BTN={QT:'+ ใบเสนอราคา',IV:'+ ใบแจ้งหนี้',BN:'+ ใบวางบิล',CN:'+ ใบลดหนี้',PO:'+ ใบสั่งซื้อ'};
