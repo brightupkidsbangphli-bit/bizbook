@@ -1,0 +1,28 @@
+const { contextBridge, ipcRenderer } = require('electron');
+contextBridge.exposeInMainWorld('bridge', {
+  load: () => ipcRenderer.invoke('data:load'),
+  save: (s) => ipcRenderer.invoke('data:save', s),
+  saveSync: (s) => ipcRenderer.sendSync('data:saveSync', s),
+  check: (s) => ipcRenderer.invoke('data:check', s),
+  onChanged: (fn) => ipcRenderer.on('data:changed', () => fn()),
+  location: () => ipcRenderer.invoke('data:location'),
+  pickSaveFile: () => ipcRenderer.invoke('data:pickSaveFile'),
+  pickOpenFile: () => ipcRenderer.invoke('data:pickOpenFile'),
+  setLocation: (file, local, how) => ipcRenderer.invoke('data:setLocation', file, local, how),
+  saveFile: (name, data) => ipcRenderer.invoke('file:save', name, data),
+  checkUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
+  installUpdate: (f) => ipcRenderer.invoke('app:installUpdate', f),
+  dataInfo: () => ipcRenderer.invoke('data:info'),
+  openBackups: () => ipcRenderer.invoke('data:openBackups'),
+  readBackup: (n) => ipcRenderer.invoke('data:readBackup', n),
+  savePdf: (name) => ipcRenderer.invoke('pdf:save', name),
+  saveXlsx: (name, sheets) => ipcRenderer.invoke('xlsx:save', name, sheets),
+  openDataFolder: () => ipcRenderer.invoke('data:openFolder'),
+  lookupTax: (tin) => ipcRenderer.invoke('lookup:tax', tin),
+  version: () => ipcRenderer.invoke('app:version'),
+  attachSave: (name, b64) => ipcRenderer.invoke('att:save', name, b64),
+  attachOpen: (id) => ipcRenderer.invoke('att:open', id),
+  attachSaveAs: (id, name) => ipcRenderer.invoke('att:saveAs', id, name),
+  attachExport: (ids) => ipcRenderer.invoke('att:export', ids),
+  attachImport: (map) => ipcRenderer.invoke('att:import', map)
+});

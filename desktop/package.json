@@ -1,0 +1,20 @@
+{
+  "name": "bizbook",
+  "productName": "BizBook",
+  "version": "3.8.8",
+  "description": "BizBook บัญชีกิจการ",
+  "author": "BizBook",
+  "main": "app/main.js",
+  "dependencies": { "exceljs": "^4.4.0" },
+  "devDependencies": { "electron": "45.1.0", "electron-builder": "^26.0.0" },
+  "build": {
+    "appId": "th.bizbook.account",
+    "productName": "BizBook",
+    "copyright": "Copyright © 2026 BizBook",
+    "files": ["app/**/*", "package.json"],
+    "extraResources": [{ "from": "build/icon.ico", "to": "bizbook.ico" }],
+    "mac": { "target": [{ "target": "dir", "arch": ["arm64", "x64"] }], "icon": "build/icon.icns", "category": "public.app-category.finance", "identity": null, "minimumSystemVersion": "13.0" },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.ico" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "shortcutName": "BizBook บัญชีกิจการ", "artifactName": "BizBook-Setup-${version}.exe", "include": "build/installer.nsh", "installerIcon": "build/icon.ico", "uninstallerIcon": "build/icon.ico", "installerHeaderIcon": "build/icon.ico" }
+  }
+}
