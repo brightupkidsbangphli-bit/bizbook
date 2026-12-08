@@ -1442,8 +1442,58 @@ function viewReceipt(id){
 }
 
 /* ================= expenses / purchases ================= */
+/* ================= อ่านบิลจากไฟล์ → เตรียมบันทึกค่าใช้จ่ายอัตโนมัติ ================= */
+const TH_M={'ม.ค':1,'มกราคม':1,'ก.พ':2,'กุมภาพันธ์':2,'มี.ค':3,'มีนาคม':3,'เม.ย':4,'เมษายน':4,'พ.ค':5,'พฤษภาคม':5,'มิ.ย':6,'มิถุนายน':6,'ก.ค':7,'กรกฎาคม':7,'ส.ค':8,'สิงหาคม':8,'ก.ย':9,'กันยายน':9,'ต.ค':10,'ตุลาคม':10,'พ.ย':11,'พฤศจิกายน':11,'ธ.ค':12,'ธันวาคม':12};
+const EN_M={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+function billNorm(t){return String(t||'').replace(/\u0E4D\u0E32/g,'\u0E33').replace(/[ \t]+/g,' ')}
+function billYear(y){y=+y;if(y<100)y+=y>=40?2500:2000;if(y>2400)y-=543;return y}
+function billDate(s){let m;const pad=n=>String(n).padStart(2,'0');const ok=(d,mo,y)=>{y=billYear(y);if(d<1||d>31||mo<1||mo>12||y<2000||y>2100)return null;return y+'-'+pad(mo)+'-'+pad(d)};
+  if((m=s.match(/(\d{4})-(\d{2})-(\d{2})/)))return ok(+m[3],+m[2],m[1]);
+  if((m=s.match(/(?<!\d)(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{2,4})(?!\d)/)))return ok(+m[1],+m[2],m[3]);
+  for(const [k,v] of Object.entries(TH_M)){const re=new RegExp('(\\d{1,2})\\s*'+k.replace(/\./g,'\\.?')+'\\.?\\s*(\\d{2,4})');if((m=s.match(re)))return ok(+m[1],v,m[2])}
+  if((m=s.match(/(\d{1,2})\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*,?\s*(\d{2,4})/i)))return ok(+m[1],EN_M[m[2].toLowerCase()],m[3]);
+  return null}
+const billNums=s=>(s.match(/\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2}/g)||[]).map(x=>+x.replace(/,/g,''));
+function parseBill(raw,xml){const o=C().org,myTax=String(o.taxId||'').replace(/\D/g,'');const r={warn:[]};
+  if(xml){const g=(re)=>{const m=xml.match(re);return m?m[1].trim():''};
+    const seller=(xml.match(/<[\w:]*SellerTradeParty>[\s\S]*?<\/[\w:]*SellerTradeParty>/)||[''])[0];
+    r.name=(seller.match(/<[\w:]*Name>([^<]+)</)||[])[1]||'';r.taxId=((seller.match(/<[\w:]*ID[^>]*>(\d{13})/)||[])[1])||'';
+    r.no=g(/<[\w:]*ExchangedDocument>[\s\S]*?<[\w:]*ID>([^<]+)</);const d=g(/<[\w:]*IssueDateTime>([^<]+)</);r.date=d?d.slice(0,10):null;
+    r.base=+g(/<[\w:]*TaxBasisTotalAmount[^>]*>([\d.]+)</)||null;r.vat=+g(/<[\w:]*TaxTotalAmount[^>]*>([\d.]+)</)||0;r.total=+g(/<[\w:]*GrandTotalAmount[^>]*>([\d.]+)</)||null;r.etax=true}
+  const t=billNorm(raw),L=t.split(/\n/).map(s=>s.trim()).filter(Boolean);
+  if(!r.taxId){const ids=[...t.matchAll(/(?<!\d)(\d[\d \-]{11,19}\d)(?!\d)/g)].map(m=>m[1].replace(/\D/g,'')).filter(x=>x.length===13&&x!==myTax);r.taxId=ids[0]||''}
+  if(r.taxId){const ln=L.find(l=>l.replace(/\D/g,'').includes(r.taxId))||'';if(/สำนักงานใหญ|สนญ|head\s*office/i.test(ln+t.slice(0,600)))r.branch='00000';else{const b=(ln.match(/สาขา(?:ที่)?\s*(\d{1,5})/)||[])[1];if(b)r.branch=b.padStart(5,'0')}}
+  if(!r.name){const myN=billNorm(o.name||'').replace(/\s/g,'');const cand=L.map(l=>(l.match(/((?:บริษัท|ห้างหุ้นส่วน(?:จำกัด|สามัญ)?|หจก\.?|ร้าน)\s*\S[^\n]*?(?:จำกัด(?:\s*\(มหาชน\))?|$))/)||[])[1]).filter(Boolean).map(s=>s.replace(/\s*(ใบกำกับภาษี|ใบแจ้งหนี้|ใบเสร็จ|ใบส่งของ|TAX INVOICE|INVOICE|RECEIPT).*$/i,'').trim()).filter(s=>s.replace(/\s/g,'')!==myN&&!myN.includes(s.replace(/\s/g,'')));r.name=cand[0]||''}
+  if(!r.no){for(const l of L){const m=l.match(/(?:เลขที่|เล่มที่\/เลขที่|No\.?|Invoice\s*No\.?|Doc(?:ument)?\s*No\.?)\s*[:#]?\s*([^\s:#]{3,30})/i);if(m&&/\d/.test(m[1])&&m[1].replace(/\D/g,'')!==r.taxId&&!/^\d{13}$/.test(m[1])){r.no=m[1];break}}}
+  if(!r.date){const dl=L.filter(l=>/วันที่|date/i.test(l));for(const l of [...dl,...L]){const d=billDate(l);if(d){r.date=d;break}}}
+  const pick=(re)=>{let v=null;L.forEach(l=>{if(re.test(l)){const n=billNums(l);if(n.length)v=n[n.length-1]}});return v};
+  if(r.total==null)r.total=pick(/รวมทั้งสิ้น|ยอดสุทธิ|ยอดรวมสุทธิ|grand\s*total|total\s*amount|net\s*total|ยอดชำระ|จำนวนเงินรวม/i);
+  if(!r.etax){r.vat=pick(/ภาษีมูลค่าเพิ่ม|\bvat\b/i);r.base=pick(/รวมเงิน|มูลค่าสินค้า|ราคาก่อนภาษี|ก่อนภาษี|sub\s*-?\s*total|ยอดก่อน|มูลค่าที่คำนวณภาษี|รวมราคาสินค้า/i)}
+  if(r.total==null){const all=billNums(t);if(all.length)r.total=Math.max(...all)}
+  if(r.vat==null&&r.total&&r.base&&r.total>r.base)r.vat=r2(r.total-r.base);
+  if(r.base==null&&r.total!=null)r.base=r.vat?r2(r.total-r.vat):(/ภาษีมูลค่าเพิ่ม|vat\s*7|7\s*%/i.test(t)?r2(r.total/1.07):r.total);
+  if(r.vat==null)r.vat=r.base&&r.total?r2(r.total-r.base):0;
+  r.hasVat=r.vat>0.004;if(r.hasVat&&Math.abs(r.vat-r.base*VAT)>Math.max(1,r.base*0.002))r.warn.push('ยอดภาษีในบิล ('+money(r.vat)+') ไม่เท่ากับ 7% ของยอดก่อน VAT ('+money(r2(r.base*VAT))+') — โปรดตรวจ');
+  r.receipt=/ใบเสร็จรับเงิน|receipt/i.test(t)&&!/ใบแจ้งหนี้|invoice/i.test(t.replace(/tax\s*invoice/ig,''));
+  if(!r.taxId)r.warn.push('ไม่พบเลขประจำตัวผู้เสียภาษีของผู้ขาย');if(!r.date)r.warn.push('ไม่พบวันที่ — ใช้วันนี้แทน');if(!r.no)r.warn.push('ไม่พบเลขที่ใบกำกับ/บิล');if(!r.total)r.warn.push('ไม่พบยอดเงิน');
+  return r}
+async function importBill(file){if(!file)return;if(file.size>30*1048576)return toast('ไฟล์ใหญ่เกิน 30 MB');
+  toast('กำลังอ่านบิล '+file.name+' …');const buf=await file.arrayBuffer();const b64=b64OfBuf(buf);
+  let res;try{res=await window.bridge.readBill(b64,file.name,file.type)}catch(e){return toast('อ่านไฟล์ไม่สำเร็จ: '+(e.message||e))}
+  if(res.kind==='pdf-scan')return askConfirm('PDF นี้เป็นภาพสแกน','ไฟล์นี้ไม่มีตัวอักษรให้อ่าน กรุณาถ่ายรูปบิล หรือแคปหน้าจอ/บันทึกเป็นรูปภาพ (JPG/PNG) แล้วเลือกไฟล์รูปอีกครั้ง','ตกลง',()=>closeModal());
+  const r=parseBill(res.text,res.xml);
+  // ผู้ขาย: หาจากเลขผู้เสียภาษี ถ้าไม่มีสร้างใหม่ (ลองดึงชื่อ/ที่อยู่จากกรมสรรพากรก่อน)
+  let ctId=r.taxId?(list('contacts').find(c=>String(c.taxId||'').replace(/\D/g,'')===r.taxId)||{}).id:null,newCt=false;
+  if(!ctId&&r.name)ctId=(list('contacts').find(c=>billNorm(c.name).replace(/\s/g,'')===r.name.replace(/\s/g,''))||{}).id;
+  if(!ctId&&(r.taxId||r.name)){ctId=uid();put('contacts',ctId,{name:r.name||('ผู้ขาย '+r.taxId),role:'vendor',entity:/^(บริษัท|ห้าง|หจก)/.test(r.name||'')||/^0/.test(r.taxId)?'company':'person',taxId:r.taxId||'',branch:r.branch||'',address:'',term:30});newCt=true}
+  const fid=await window.bridge.attachSave(file.name,b64);
+  const last=list('expenses').filter(e=>e.contactId&&e.contactId===ctId).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
+  const d=r.date||today();
+  const draftE={date:d,taxInv:r.no||'',contactId:ctId||'',payee:ctId?'':(r.name||''),acc:last?last.acc:(stockProds().length||C().org.biz==='goods'?'5100':'5390'),desc:last?last.desc:('ซื้อจาก '+(ctId?ctName(ctId):r.name||'')),amount:r.base||'',vat:r.hasVat,wht:0,credit:!r.receipt&&!!ctId,payAcc:'1120',due:addDays(d,+(ct(ctId).term||30)),files:[{id:fid,name:file.name,size:file.size,type:file.type}],
+    _bill:{file:file.name,how:r.etax?'e-Tax Invoice (XML)':res.kind==='image'?'อ่านจากรูปภาพ (OCR)':'อ่านจาก PDF',newCt,warn:r.warn,vat:r.vat,total:r.total}};
+  openExpense(null,draftE)}
 function vExp(){
-  $('#topAct').innerHTML=`<button class="btn pri" onclick="openExpense()">+ บันทึกค่าใช้จ่าย / ซื้อ</button>`;
+  $('#topAct').innerHTML=`${window.bridge&&window.bridge.readBill?`<label class="btn" style="cursor:pointer" title="เลือกไฟล์ใบกำกับภาษี/บิล (PDF หรือรูปถ่าย) ระบบจะอ่านข้อมูลและเตรียมบันทึกให้">📎 อ่านจากบิล (PDF/รูป)<input type="file" accept=".pdf,image/*" style="display:none" onchange="importBill(this.files[0]);this.value=''"></label>`:''}<button class="btn pri" onclick="openExpense()">+ บันทึกค่าใช้จ่าย / ซื้อ</button>`;
   const f=UI.exp||(UI.exp={m:'',a:'',q:'',st:'all'});
   let rows=list('expenses').sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   if(f.m)rows=rows.filter(e=>ym(e.date)===f.m);if(f.a)rows=rows.filter(e=>e.acc===f.a);
@@ -1486,6 +1536,9 @@ function openExpense(id,from){
    <div class="full">${noteField(e.note??((C().org.notes||{}).PV||''))}</div>
   </div>${attBox('edraft')}<div class="acts">${id?`<button class="btn danger l" onclick="delExpense('${id}')">ลบ</button>`:''}<button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn pri" onclick="saveExpense()">บันทึก</button></div>`);
   expAssetUI();drawExpStock();expCalc();
+  if(e._bill){const b=e._bill;const box=document.createElement('div');box.className='card';box.style.cssText='margin:0 0 12px;padding:10px 12px;background:#FFF8E1;border-color:#F3D27A;font-size:14px';
+    box.innerHTML=`<b>📎 ${esc(b.how)}: ${esc(b.file)}</b><div style="margin-top:4px">ระบบกรอกข้อมูลให้แล้ว${b.total?` · ยอดในบิล รวม ${money(b.total)}${b.vat?` (VAT ${money(b.vat)})`:''}`:''}${b.newCt?' · <b>เพิ่มผู้ขายรายใหม่ให้แล้ว</b>':''} — <b>กรุณาตรวจสอบทุกช่องก่อนกดบันทึก</b></div>${b.warn.length?`<ul style="margin:6px 0 0 18px;color:#B45309">${b.warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}`;
+    const f=document.querySelector('#modal .f');if(f)f.parentNode.insertBefore(box,f)}
 }
 function pickExpProd(v){const p=list('products').find(p=>p.name===v&&canBuy(p));if(!p)return;$('#e_acc').value=pExpAcc(p);edraft.acc=pExpAcc(p);if(!val('e_desc'))$('#e_desc').value=p.name;if(p.cost)$('#e_amt').value=p.cost;expAssetUI();expCalc()}
 function expAssetUI(){const a=A($('#e_acc').value);$('#e_assetRow').style.display=a.type==='asset'&&a.contra?'':'none';if(a.life&&!edraft.life)$('#e_life').value=a.life}
@@ -1501,7 +1554,7 @@ function expCalc(){const cr=$('#e_credit').value==='1';$('#e_payRow').style.disp
   const c=calcExp({amount:+val('e_amt')||0,vat:$('#e_vat').checked,wht:+$('#e_wht').value});const stv=r2((edraft.stock||[]).reduce((a,l)=>a+(+l.amt||0),0));$('#e_sum').innerHTML=`${stv?`<span style="color:${stv>c.base+0.005?'var(--bad)':'var(--ink2)'}">เข้าสต็อก ${money(stv)}${stv>c.base+0.005?' (เกินยอดก่อน VAT!)':''}</span> · `:''}รวม ${money(c.total)}${dd.gross?` · หักมัดจำ ${money(dd.gross)}`:''}${c.whtAmt?` · หัก ณ ที่จ่าย ${money(cr&&dd.base?r2((c.base-dd.base)*(+$('#e_wht').value||0)/100):c.whtAmt)}${cr?' (ตอนจ่าย)':''}`:''} · <b>${cr?'ตั้งเจ้าหนี้':'จ่ายจริง'} ฿${money(cr?r2(c.total-dd.gross):c.paid)}</b>`}
 function saveExpense(){
   readExp();const e={...edraft};const id=e.id||uid();delete e.id;
-  if(!e.date||!(e.amount>0))return toast('กรุณาใส่วันที่และจำนวนเงิน');
+  delete e._bill;if(!e.date||!(e.amount>0))return toast('กรุณาใส่วันที่และจำนวนเงิน');
   e.stock=(e.stock||[]).filter(l=>l.pid&&+l.qty);if(!e.stock.length)delete e.stock;else if(r2(e.stock.reduce((a,l)=>a+(+l.amt||0),0))>r2(calcExp(e).base)+0.005)return toast('มูลค่าสินค้าเข้าสต็อกเกินยอดก่อน VAT ของบิล');
   if(e.wht&&!e.contactId)return toast('มีหัก ณ ที่จ่าย ต้องเลือกผู้ขายจากรายชื่อ (ใช้ออก 50 ทวิ และ ภ.ง.ด.)');
   if(e.credit&&!e.contactId)return toast('ซื้อเชื่อ ต้องเลือกผู้ขายจากรายชื่อ');

@@ -245,6 +245,7 @@ ipcMain.handle('lookup:tax', async (e, tin) => {
 // ---- attachments ----
 const attDir = () => attDirFor(dataFile());
 const safeName = n => String(n || 'file').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 120);
+ipcMain.handle('bill:read', async (e, b64, name, type) => require('./billreader').readBill(b64, name, type));
 ipcMain.handle('att:save', (e, name, b64) => { fs.mkdirSync(attDir(), { recursive: true }); const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '_' + safeName(name); fs.writeFileSync(path.join(attDir(), id), Buffer.from(b64, 'base64')); return id; });
 ipcMain.handle('att:open', (e, id) => shell.openPath(path.join(attDir(), path.basename(id))));
 ipcMain.handle('att:saveAs', async (e, id, name) => { const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), { defaultPath: path.join(app.getPath('downloads'), safeName(name)) }); if (r.canceled || !r.filePath) return false; fs.copyFileSync(path.join(attDir(), path.basename(id)), r.filePath); return true; });

@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('bridge', {
   openDataFolder: () => ipcRenderer.invoke('data:openFolder'),
   lookupTax: (tin) => ipcRenderer.invoke('lookup:tax', tin),
   version: () => ipcRenderer.invoke('app:version'),
+  readBill: (b64, name, type) => ipcRenderer.invoke('bill:read', b64, name, type),
   attachSave: (name, b64) => ipcRenderer.invoke('att:save', name, b64),
   attachOpen: (id) => ipcRenderer.invoke('att:open', id),
   attachSaveAs: (id, name) => ipcRenderer.invoke('att:saveAs', id, name),
