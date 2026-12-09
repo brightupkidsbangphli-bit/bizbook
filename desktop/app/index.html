@@ -537,7 +537,7 @@ const IC={
  set:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
 };
 const ROUTES=[
- ['dashboard','ภาพรวม','dash','ภาพรวม'],['monthly','ภาษี / ค่าใช้จ่ายรายเดือน','tax','ภาพรวม'],
+ ['dashboard','ภาพรวม','dash','ภาพรวม'],['monthly','ภาพรวมรายเดือน ทุกกิจการ','tax','ภาพรวม'],
  ['quotes','ใบเสนอราคา','doc','ขาย'],['invoices','ใบแจ้งหนี้ / ใบส่งของ / ใบกำกับภาษี','inv','ขาย'],['billing','ใบวางบิล','bill','ขาย'],['receipts','ใบเสร็จรับเงิน','rc','ขาย'],['notes','ใบลดหนี้ / ใบเพิ่มหนี้','cn','ขาย'],
  ['pos','ใบสั่งซื้อ','po','ซื้อ'],['expenses','ค่าใช้จ่าย / ซื้อเชื่อ','exp','ซื้อ'],['payments','ใบสำคัญจ่าย','pv','ซื้อ'],
  ['banks','เงินสด / ธนาคาร','pv','บัญชี'],['journals','สมุดรายวันทั่วไป','jv','บัญชี'],['assets','ทรัพย์สิน','fa','บัญชี'],['recurring','รายการอัตโนมัติ','auto','บัญชี'],['coa','ผังบัญชี','coa','บัญชี'],
@@ -752,7 +752,7 @@ function periodPicker(key,defMode){
 
 /* ================= dashboard ================= */
 function vDash(){
-  $('#topAct').innerHTML=`<a class="btn" href="#monthly">📋 ภาษี/ค่าใช้จ่ายเดือนนี้</a><button class="btn" onclick="openExpense()">+ ค่าใช้จ่าย</button><button class="btn" onclick="openReceipt()">+ รับชำระ</button><button class="btn pri" onclick="openDoc('IV')">+ ใบแจ้งหนี้</button>`;
+  $('#topAct').innerHTML=`<a class="btn" href="#monthly">📋 ภาพรวมเดือนนี้ ทุกกิจการ</a><button class="btn" onclick="openExpense()">+ ค่าใช้จ่าย</button><button class="btn" onclick="openReceipt()">+ รับชำระ</button><button class="btn pri" onclick="openDoc('IV')">+ ใบแจ้งหนี้</button>`;
   const k=ym(today()),P=pl(k+'-01',monthEnd(k)),B=balances(null,today());
   const cash=moneyAccs().reduce((a,x)=>a+((B[x.code]||{}).bal||0),0);
   const ar=(B['1130']||{}).bal||0,ap=(B['2110']||{}).bal||0;
@@ -1867,6 +1867,8 @@ function obNav(coId,hash,after){if(DB.current!==coId){DB.current=coId;persist()}
 function obTax(coId,m,tab){UI.tax={mode:'m',m,y:m.slice(0,4),from:m+'-01',to:monthEnd(m)};UI.taxTab=tab;obNav(coId,'tax')}
 function obExp(coId,id){obNav(coId,'expenses',()=>openExpense(id))}
 function obPay(coId,cid,id){obNav(coId,'payments',()=>openPayment(null,cid,id))}
+function obIv(coId,id){obNav(coId,'invoices',()=>viewDoc(id))}
+function obRc(coId,cid,id){obNav(coId,'receipts',()=>openReceipt(null,cid,id))}
 function obligations(m){
   const prev=addMonths(m,-1),end=monthEnd(m),now=today(),save=DB.current,out=[];
   const d=n=>m+'-'+String(n).padStart(2,'0');
@@ -1882,34 +1884,46 @@ function obligations(m){
     const mm=+m.slice(5),y=+m.slice(0,4),fy=y-1;
     if(mm===5)tax.push({form:'ภ.ง.ด.50',name:'ภาษีเงินได้นิติบุคคลประจำปี '+(fy+543)+' (พร้อมงบการเงิน)',amt:null,paper:d(30),efile:addDays(d(30),8),go:`obNav('${co.id}','financial')`,note:'ภายใน 150 วันนับจากวันสิ้นรอบบัญชี (รอบบัญชีสิ้นสุด 31 ธ.ค.)'});
     if(mm===8)tax.push({form:'ภ.ง.ด.51',name:'ภาษีเงินได้นิติบุคคลครึ่งปี '+(y+543),amt:null,paper:d(31),efile:addDays(d(31),8),go:`obNav('${co.id}','financial')`,note:'ประมาณการกำไรทั้งปีแล้วชำระครึ่งหนึ่ง'});
-    list('expenses').filter(e=>e.credit&&e.due&&e.due<=end).forEach(e=>{const b=exBalance(e);if(b>0.005)ap.push({id:e.id,cid:e.contactId,due:e.due,date:e.date,who:e.contactId?ctName(e.contactId):(e.payee||'-'),no:e.taxInv||e.no||'',desc:e.desc||A(e.acc).name,amt:b,over:e.due<now?daysBetween(e.due,now):0})});
-    ap.sort((a,b)=>a.due.localeCompare(b.due));
+    const ar=[];list('docs').filter(d=>d.type==='IV'&&live(d)).forEach(dc=>{const b=ivBalance(dc);if(b>0.005){const du=dc.due||dc.date;ar.push({id:dc.id,cid:dc.contactId,due:du,date:dc.date,who:ctName(dc.contactId),no:dc.no||'',amt:b,over:du<now?daysBetween(du,now):0,inM:du<=end})}});ar.sort((a,b)=>a.due.localeCompare(b.due));
+    list('expenses').filter(e=>e.credit).forEach(e=>{const b=exBalance(e);if(b>0.005)ap.push({inM:!e.due||e.due<=end,id:e.id,cid:e.contactId,due:e.due||e.date,date:e.date,who:e.contactId?ctName(e.contactId):(e.payee||'-'),no:e.taxInv||e.no||'',desc:e.desc||A(e.acc).name,amt:b,over:e.due<now?daysBetween(e.due,now):0})});
+    ap.sort((a,b)=>(a.due||'').localeCompare(b.due||''));
     Object.values(co.recurring||{}).forEach(r=>{if(r.kind==='IV'||r.paused||(r.last&&r.last>=m))return;const day=Math.min(+r.day||1,+end.slice(8)),dt=d(day);
       if(dt<r.start||(r.end&&dt>r.end))return;rec.push({id:r.id,date:dt,name:r.name||r.tpl.desc||'',who:r.tpl.contactId?ctName(r.tpl.contactId):(r.tpl.payee||''),amt:calcExp(r.tpl).total})});
-    out.push({co,tax,ap,rec,taxTot:r2(tax.filter(t=>t.amt&&!t.paid).reduce((a,t)=>a+t.amt,0)),apTot:r2(ap.reduce((a,x)=>a+x.amt,0)),recTot:r2(rec.reduce((a,x)=>a+x.amt,0))});
+    const S=a=>r2(a.reduce((s,x)=>s+x.amt,0));out.push({co,tax,ap,ar,rec,taxTot:r2(tax.filter(t=>t.amt&&!t.paid).reduce((a,t)=>a+t.amt,0)),apTot:S(ap.filter(x=>x.inM)),apAll:S(ap),arTot:S(ar.filter(x=>x.inM)),arAll:S(ar),arOver:S(ar.filter(x=>x.over)),apOver:S(ap.filter(x=>x.over)),recTot:S(rec)});
   });
   DB.current=save;return out}
+function obList(x,k){const L=x[k],cid=x.co.id,isAr=k==='ar',end=monthEnd(UI.mo.m);
+  const t=isAr?'💰 ลูกหนี้ — เงินที่จะได้รับ':'💸 เจ้าหนี้ — บิลซื้อเชื่อที่ต้องจ่าย';
+  if(!L.length)return `<h4 style="margin:14px 0 6px">${t}</h4><div class="muted" style="padding:4px 0 10px">ไม่มียอดคงค้าง</div>`;
+  const tag=a=>a.over?`<span class="tag bad">เกินกำหนด ${a.over} วัน</span>`:a.inM?'<span class="tag warn">ครบกำหนดเดือนนี้</span>':'<span class="tag converted">ยังไม่ถึงกำหนด</span>';
+  const open=a=>isAr?`obIv('${cid}','${a.id}')`:`obExp('${cid}','${a.id}')`,act=a=>isAr?`obRc('${cid}','${a.cid||''}','${a.id}')`:`obPay('${cid}','${a.cid||''}','${a.id}')`;
+  const S=f=>money(r2(L.filter(f).reduce((s,a)=>s+a.amt,0)));
+  return `<h4 style="margin:14px 0 6px">${t} <span class="muted" style="font-weight:400;font-size:13px">· ค้างทั้งหมด ฿${S(()=>1)} · ถึงกำหนดภายในเดือนนี้ ฿${S(a=>a.inM)}${L.some(a=>a.over)?` · <span style="color:var(--bad)">เกินกำหนด ฿${S(a=>a.over)}</span>`:''}</span></h4>
+  <div class="tablewrap"><table><tr><th>ครบกำหนด</th><th>${isAr?'ลูกค้า':'ผู้ขาย'}</th><th>เลขที่</th>${isAr?'':'<th>รายละเอียด</th>'}<th class="num">คงค้าง</th><th>สถานะ</th><th></th></tr>
+  ${L.map(a=>`<tr class="click" style="${a.inM?'':'opacity:.7'}" onclick="${open(a)}"><td>${thDate(a.due)}</td><td>${esc(a.who)}</td><td>${esc(a.no)}</td>${isAr?'':`<td class="muted">${esc(a.desc)}</td>`}<td class="num"><b>${money(a.amt)}</b></td><td>${tag(a)}</td><td style="white-space:nowrap" onclick="event.stopPropagation()"><a href="javascript:void 0" onclick="${open(a)}">เปิดเอกสาร</a> · <a href="javascript:void 0" onclick="${act(a)}">${isAr?'รับชำระ':'จ่ายเงิน'}</a></td></tr>`).join('')}</table></div>`}
 function vMonthly(){
   const f=UI.mo||(UI.mo={m:ym(today())});const m=f.m,now=today(),R=obligations(m),prev=addMonths(m,-1);
   $('#topAct').innerHTML=`<button class="btn" onclick="window.print()">🖨 พิมพ์</button>`;
   const sum=k=>r2(R.reduce((a,x)=>a+x[k],0));
   const st=t=>t.paid===true?'<span class="tag ok">✓ ชำระแล้ว</span>':t.paid===null&&t.amt!==null?(now>t.efile?'<span class="tag">ตรวจว่ายื่นแล้ว</span>':'<span class="tag">ต้องยื่นแบบ</span>'):now>t.efile?'<span class="tag bad">เลยกำหนด</span>':now>t.paper?'<span class="tag warn">เหลือเฉพาะยื่นออนไลน์</span>':'<span class="tag warn">รอยื่น/ชำระ</span>';
-  const card=x=>{const o=x.co.org;return `<div class="card" style="margin-bottom:16px">
-   <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">${avatar(o,30)}<h3 style="margin:0;flex:1">${esc(o.name)}</h3><span class="muted">ภาษี ฿${money(x.taxTot)} · เจ้าหนี้ ฿${money(x.apTot)}${x.recTot?` · อัตโนมัติ ฿${money(x.recTot)}`:''}</span></div>
+  const card=x=>{const o=x.co.org;return `<div class="card" id="co-${x.co.id}" style="margin-bottom:16px;scroll-margin-top:12px">
+   <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">${avatar(o,30)}<h3 style="margin:0;flex:1">${esc(o.name)}</h3><span class="muted">รับ ฿${money(x.arTot)} · จ่าย ฿${money(r2(x.taxTot+x.apTot+x.recTot))}</span></div>
    <h4 style="margin:6px 0">🧾 ภาษีที่ต้องยื่น / ชำระ</h4>
    ${x.tax.length?`<div class="tablewrap"><table><tr><th>แบบ</th><th>รายการ</th><th class="num">ยอดชำระ</th><th>ยื่นกระดาษ</th><th>ยื่นออนไลน์</th><th>สถานะ</th><th></th></tr>
    ${x.tax.map(t=>`<tr class="click" onclick="${t.go}"><td><b>${t.form}</b></td><td>${esc(t.name)}<div class="muted" style="font-size:12.5px">${esc(t.note||'')}</div></td><td class="num">${t.amt===null?'<span class="muted">คำนวณจากงบ</span>':t.amt>0.004?'<b>'+money(t.amt)+'</b>':'0.00'}</td><td>${thDate(t.paper)}</td><td>${thDate(t.efile)}</td><td>${st(t)}</td><td><a href="javascript:void 0">ดูรายการ ›</a></td></tr>`).join('')}</table></div>`:'<div class="muted" style="padding:6px 0 10px">ไม่มีภาษีต้องยื่นเดือนนี้'+(o.vatReg?'':' (ไม่ได้จดทะเบียน VAT · ไม่มีการหัก ณ ที่จ่ายเดือน'+thMonthLong(prev)+')')+'</div>'}
-   <h4 style="margin:14px 0 6px">💸 ค่าใช้จ่ายซื้อเชื่อที่ครบกำหนดจ่าย (ถึง ${thDate(monthEnd(m))})</h4>
-   ${x.ap.length?`<div class="tablewrap"><table><tr><th>ครบกำหนด</th><th>ผู้ขาย</th><th>เลขที่บิล</th><th>รายละเอียด</th><th class="num">ค้างจ่าย</th><th>สถานะ</th><th></th></tr>
-   ${x.ap.map(a=>`<tr class="click" onclick="obExp('${x.co.id}','${a.id}')"><td>${thDate(a.due)}</td><td>${esc(a.who)}</td><td>${esc(a.no)}</td><td class="muted">${esc(a.desc)}</td><td class="num"><b>${money(a.amt)}</b></td><td>${a.over?`<span class="tag bad">เกิน ${a.over} วัน</span>`:'<span class="tag warn">รอจ่าย</span>'}</td><td style="white-space:nowrap" onclick="event.stopPropagation()"><a href="javascript:void 0" onclick="obExp('${x.co.id}','${a.id}')">เปิดบิล</a> · <a href="javascript:void 0" onclick="obPay('${x.co.id}','${a.cid||''}','${a.id}')">จ่ายเงิน</a></td></tr>`).join('')}</table></div>`:'<div class="muted" style="padding:6px 0 10px">ไม่มีเจ้าหนี้ครบกำหนด</div>'}
+   ${obList(x,'ar')}${obList(x,'ap')}
    ${x.rec.length?`<h4 style="margin:14px 0 6px">⟳ ค่าใช้จ่ายประจำที่ระบบจะสร้างให้เดือนนี้</h4><div class="tablewrap"><table><tr><th>วันที่</th><th>รายการ</th><th>ผู้ขาย</th><th class="num">จำนวนเงิน</th></tr>${x.rec.map(r=>`<tr class="click" onclick="obNav('${x.co.id}','recurring')"><td>${thDate(r.date)}</td><td>${esc(r.name)}</td><td>${esc(r.who)}</td><td class="num">${money(r.amt)}</td></tr>`).join('')}</table></div>`:''}
   </div>`};
   const due=R.flatMap(x=>x.tax.filter(t=>t.amt>0.004&&!t.paid).map(t=>t.efile)).sort()[0];
-  return `<div class="toolbar"><input type="month" value="${m}" onchange="UI.mo.m=this.value;render()"><span class="muted">ภาษีของเดือน${thMonthLong(prev)} ที่ต้องยื่นในเดือน${thMonthLong(m)} · คลิกแต่ละแถวเพื่อเปิดเอกสาร</span></div>
-  <div class="grid kpis" style="margin-bottom:16px"><div class="card kpi"><div class="lbl">ภาษีที่ยังต้องชำระ (ทุกกิจการ)</div><div class="val" style="color:var(--bad)">฿${money(sum('taxTot'))}</div><div class="sub">${due?'กำหนดใกล้สุด '+thDate(due):'—'}</div></div>
-   <div class="card kpi"><div class="lbl">เจ้าหนี้ครบกำหนดจ่าย</div><div class="val">฿${money(sum('apTot'))}</div><div class="sub">${R.reduce((a,x)=>a+x.ap.length,0)} บิล</div></div>
-   <div class="card kpi"><div class="lbl">ค่าใช้จ่ายประจำที่จะเกิด</div><div class="val">฿${money(sum('recTot'))}</div><div class="sub">${R.reduce((a,x)=>a+x.rec.length,0)} รายการ</div></div>
-   <div class="card kpi"><div class="lbl">รวมเงินที่ต้องเตรียม</div><div class="val">฿${money(r2(sum('taxTot')+sum('apTot')+sum('recTot')))}</div><div class="sub">${R.length} กิจการ</div></div></div>
+  return `<div class="toolbar"><input type="month" value="${m}" onchange="UI.mo.m=this.value;render()"><span class="muted">ภาษี ลูกหนี้ เจ้าหนี้ ของทุกกิจการ เดือน${thMonthLong(m)} · คลิกแต่ละแถวเพื่อเปิดเอกสาร</span></div>
+  <div class="grid kpis" style="margin-bottom:14px">
+   <div class="card kpi"><div class="lbl">💰 จะได้รับ (ลูกหนี้ถึงกำหนดภายในเดือน)</div><div class="val" style="color:var(--ok)">฿${money(sum('arTot'))}</div><div class="sub">ลูกหนี้ค้างทั้งหมด ฿${money(sum('arAll'))}${sum('arOver')?` · เกินกำหนด ฿${money(sum('arOver'))}`:''}</div></div>
+   <div class="card kpi"><div class="lbl">💸 ต้องจ่ายเจ้าหนี้ (ถึงกำหนดภายในเดือน)</div><div class="val">฿${money(sum('apTot'))}</div><div class="sub">เจ้าหนี้ค้างทั้งหมด ฿${money(sum('apAll'))}${sum('apOver')?` · เกินกำหนด ฿${money(sum('apOver'))}`:''}</div></div>
+   <div class="card kpi"><div class="lbl">🧾 ภาษี + ค่าใช้จ่ายประจำ</div><div class="val" style="color:var(--bad)">฿${money(r2(sum('taxTot')+sum('recTot')))}</div><div class="sub">${due?'ภาษีกำหนดใกล้สุด '+thDate(due):'ไม่มีภาษีค้าง'}</div></div>
+   <div class="card kpi"><div class="lbl">สุทธิเดือนนี้ (รับ − จ่าย)</div>${(()=>{const n=r2(sum('arTot')-sum('apTot')-sum('taxTot')-sum('recTot'));return `<div class="val" style="color:${n>=0?'var(--ok)':'var(--bad)'}">${n<0?'−':''}฿${money(Math.abs(n))}</div>`})()}<div class="sub">${R.length} กิจการ</div></div></div>
+  ${R.length>1?`<div class="tablewrap" style="margin-bottom:16px"><table><tr><th>กิจการ</th><th class="num">ลูกหนี้ค้างทั้งหมด</th><th class="num">ถึงกำหนดเดือนนี้</th><th class="num">เจ้าหนี้ค้างทั้งหมด</th><th class="num">ถึงกำหนดเดือนนี้</th><th class="num">ภาษีต้องชำระ</th><th class="num">สุทธิเดือนนี้</th></tr>
+   ${R.map(x=>{const n=r2(x.arTot-x.apTot-x.taxTot-x.recTot);return `<tr class="click" onclick="document.getElementById('co-${x.co.id}').scrollIntoView({behavior:'smooth'})"><td><b>${esc(x.co.org.name)}</b></td><td class="num">${money(x.arAll)}</td><td class="num">${money(x.arTot)}</td><td class="num">${money(x.apAll)}</td><td class="num">${money(x.apTot)}</td><td class="num">${money(x.taxTot)}</td><td class="num" style="color:${n>=0?'var(--ok)':'var(--bad)'}">${money(n)}</td></tr>`}).join('')}
+   <tr class="tot"><td>รวม</td><td class="num">${money(sum('arAll'))}</td><td class="num">${money(sum('arTot'))}</td><td class="num">${money(sum('apAll'))}</td><td class="num">${money(sum('apTot'))}</td><td class="num">${money(sum('taxTot'))}</td><td class="num">${money(r2(sum('arTot')-sum('apTot')-sum('taxTot')-sum('recTot')))}</td></tr></table></div>`:''}
   ${R.map(card).join('')}
   <p class="muted" style="font-size:12.5px">กำหนดยื่นออนไลน์ (e-Filing) ขยายเพิ่ม 8 วันตามประกาศกรมสรรพากร ใช้กับแบบที่ยื่นถึง 31 ม.ค. 2570 · ถ้าวันกำหนดตรงกับวันหยุด เลื่อนเป็นวันทำการถัดไป · สถานะ "ชำระแล้ว" ดูจากการบันทึกการชำระภาษี (ปุ่มบันทึกการชำระในหน้ารายงานภาษี) ภายในเดือนนี้ · ภาษีอื่นที่ไม่ได้บันทึกในโปรแกรม เช่น ภ.ง.ด.1 เงินเดือน และประกันสังคม (ยื่นภายในวันที่ 15) ให้ตรวจเพิ่มเติม</p>`;
 }
