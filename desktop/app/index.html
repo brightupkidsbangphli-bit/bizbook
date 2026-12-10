@@ -537,21 +537,24 @@ const IC={
  set:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
 };
 const ROUTES=[
- ['dashboard','ภาพรวม','dash','ภาพรวม'],['monthly','ภาพรวมรายเดือน ทุกกิจการ','tax','ภาพรวม'],
- ['quotes','ใบเสนอราคา','doc','ขาย'],['invoices','ใบแจ้งหนี้ / ใบส่งของ / ใบกำกับภาษี','inv','ขาย'],['billing','ใบวางบิล','bill','ขาย'],['receipts','ใบเสร็จรับเงิน','rc','ขาย'],['notes','ใบลดหนี้ / ใบเพิ่มหนี้','cn','ขาย'],
- ['pos','ใบสั่งซื้อ','po','ซื้อ'],['expenses','ค่าใช้จ่าย / ซื้อเชื่อ','exp','ซื้อ'],['payments','ใบสำคัญจ่าย','pv','ซื้อ'],
- ['banks','เงินสด / ธนาคาร','pv','บัญชี'],['journals','สมุดรายวันทั่วไป','jv','บัญชี'],['assets','ทรัพย์สิน','fa','บัญชี'],['recurring','รายการอัตโนมัติ','auto','บัญชี'],['coa','ผังบัญชี','coa','บัญชี'],
- ['contacts','ลูกค้า / ผู้ขาย','ct','ข้อมูลหลัก'],['products','สินค้า / บริการ','pd','ข้อมูลหลัก'],
- ['financial','งบการเงิน','rep','รายงาน'],['aging','ลูกหนี้ / เจ้าหนี้','age','รายงาน'],['tax','รายงานภาษี','tax','รายงาน'],
+ ['dashboard','ภาพรวม','dash','ภาพรวม'],['monthly','ภาพรวมทุกกิจการ (รายเดือน)','tax','ภาพรวม'],
+ ['quotes','ใบเสนอราคา','doc','ระบบขาย'],['invoices','ขายเชื่อ / ใบกำกับภาษี','inv','ระบบขาย'],['notes','รับคืน / ลดหนี้ / เพิ่มหนี้','cn','ระบบขาย'],
+ ['billing','ใบวางบิล','bill','ระบบลูกหนี้'],['receipts','รับชำระหนี้ / ใบเสร็จ','rc','ระบบลูกหนี้'],['ar','ลูกหนี้คงค้าง','age','ระบบลูกหนี้'],
+ ['pos','ใบสั่งซื้อ','po','ระบบซื้อ'],['expenses','ซื้อ / ค่าใช้จ่าย','exp','ระบบซื้อ'],
+ ['payments','จ่ายชำระหนี้ / ใบสำคัญจ่าย','pv','ระบบเจ้าหนี้'],['ap','เจ้าหนี้คงค้าง','age','ระบบเจ้าหนี้'],
+ ['products','สินค้า / สต็อก','pd','ระบบสินค้า'],
+ ['banks','เงินสด / ธนาคาร','pv','ระบบเงินสด-ธนาคาร'],
+ ['journals','สมุดรายวันทั่วไป','jv','ระบบบัญชี'],['assets','ทรัพย์สิน','fa','ระบบบัญชี'],['recurring','รายการอัตโนมัติ','auto','ระบบบัญชี'],['coa','ผังบัญชี','coa','ระบบบัญชี'],['financial','งบการเงิน','rep','ระบบบัญชี'],['tax','รายงานภาษี','tax','ระบบบัญชี'],
+ ['contacts','ลูกค้า / ผู้ขาย','ct','ข้อมูลหลัก'],
  ['templates','ออกแบบเอกสาร','doc','ตั้งค่า'],['setup','ตั้งค่ากิจการ','set','ตั้งค่า']];
 const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
-function route(){const h=location.hash.slice(1);return ROUTES.some(r=>r[0]===h)?h:'dashboard'}
+function route(){let h=location.hash.slice(1);if(h==='aging')h=UI.agTab==='ap'?'ap':'ar';return ROUTES.some(r=>r[0]===h)?h:'dashboard'}
 function avatar(o,sz){return o.logo?`<img src="${o.logo}" style="width:${sz}px;height:${sz}px;border-radius:9px;object-fit:contain;background:#fff;border:1px solid var(--line)">`:`<div class="av">${esc((o.name||'?').trim()[0]||'?')}</div>`}
 function drawNav(){
   const r=route(),o=C().org;let sec='';
   $('#side').innerHTML=`<div class="co" onclick="openCompanies()" title="สลับ / เพิ่มกิจการ">${avatar(o,34)}<div style="min-width:0"><b>${esc(o.name)}</b><small>${Object.keys(DB.companies).length>1?'สลับกิจการ ▾':'+ เพิ่มกิจการ'}</small></div></div>`+
    ROUTES.map(([k,t,i,s])=>{const h=s!==sec?`<div class="sec">${s}</div>`:'';sec=s;return h+`<a href="#${k}" class="${k===r?'on':''}">${svg(i)}${t}</a>`}).join('')+
-   `<div style="margin-top:auto;padding:12px;font-size:11px;color:#9AA0AD">BizBook บัญชีกิจการ v${esc(APPVER)}</div>`;
+   `<div style="margin-top:auto;padding:12px;font-size:11px;color:#9AA0AD"><a href="javascript:void 0" onclick="showKeys()" style="color:inherit;display:inline;padding:0;margin:0 0 4px">⌨ ปุ่มลัด (F1)</a><br>BizBook บัญชีกิจการ v${esc(APPVER)}</div>`;
 }
 /* ---- แถบแจ้งเตือนเวอร์ชัน: มีเวอร์ชันใหม่ใน OneDrive / ไฟล์ข้อมูลถูกบันทึกด้วยเวอร์ชันที่ใหม่กว่า ---- */
 const verCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (x[i]||0)-(y[i]||0);return 0};
@@ -573,7 +576,7 @@ function render(){
   if(!C())return welcome();
   drawNav();const r=route();$('#title').textContent=ROUTES.find(x=>x[0]===r)[1];$('#topAct').innerHTML='';
   const V={dashboard:vDash,quotes:()=>vDocs('QT'),invoices:()=>vDocs('IV'),billing:()=>vDocs('BN'),receipts:vReceipts,notes:()=>vDocs('CN'),pos:()=>vDocs('PO'),
-    expenses:vExp,monthly:vMonthly,payments:vPayments,journals:vJournals,banks:vBanks,templates:vTpl,assets:vAssets,recurring:vRecurring,coa:vCoa,contacts:vCt,products:vPd,financial:vFin,aging:vAging,tax:vTax,setup:vSet};
+    expenses:vExp,monthly:vMonthly,payments:vPayments,journals:vJournals,banks:vBanks,templates:vTpl,assets:vAssets,recurring:vRecurring,coa:vCoa,contacts:vCt,products:vPd,financial:vFin,ar:()=>{if(UI.agTab!=='dep')UI.agTab='ar';return vAging()},ap:()=>{if(UI.agTab!=='dep')UI.agTab='ap';return vAging()},tax:vTax,setup:vSet};
   $('#view').innerHTML=V[r]();if(r==='setup'){drawTpls();if(window.bridge&&window.bridge.location)drawSync()}if(r==='templates')tplPreview();
 }
 function rerenderKeep(el){const pos=el.selectionStart,ph=el.placeholder;render();const n=[...document.querySelectorAll('.toolbar input')].find(x=>x.placeholder===ph);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}}
@@ -728,7 +731,18 @@ const clip=o=>(o&&o.files&&o.files.length)?` <span class="muted" title="มี�
 function openModal(html,wide){const m=$('#modal');m.className='modal'+(wide?' wide':'');m.innerHTML=html;$('#ov').classList.add('show');m.scrollTop=0;$('#ov').scrollTop=0;const f=m.querySelector('input:not([type=checkbox]):not([type=file]),select');if(f&&!wide)setTimeout(()=>f.focus(),30)}
 function closeModal(){$('#ov').classList.remove('show');document.body.classList.remove('printing');if(SYNC_PENDING){SYNC_PENDING=false;render()}}
 $('#ov').addEventListener('mousedown',e=>{if(e.target.id==='ov')closeModal()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+document.addEventListener('keydown',e=>{
+  const M=document.querySelector('#modal');const open=$('#ov').classList.contains('show');
+  if(e.key==='Escape'){closeModal();return}
+  if(e.key==='F1'){e.preventDefault();showKeys();return}
+  if(e.key==='F2'||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s')){const b=open&&[...M.querySelectorAll('.acts .btn.pri')].pop();if(b){e.preventDefault();b.click()}return}
+  if(e.key==='F3'||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f')){if(open)return;const s=document.querySelector('#view .toolbar input[type=search],#view .toolbar input[placeholder]');if(s){e.preventDefault();s.focus();s.select()}return}
+  if(e.key==='F4'){if(open)return;const b=document.querySelector('#topAct .btn.pri');if(b){e.preventDefault();b.click()}return}
+  if(e.key==='Enter'&&open&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.isComposing){const t=e.target;if(!M.contains(t)||!/^(INPUT|SELECT)$/.test(t.tagName)||/^(checkbox|radio|file|button|submit)$/.test(t.type))return;
+    const F=[...M.querySelectorAll('input,select,textarea')].filter(x=>!x.disabled&&!x.readOnly&&x.type!=='hidden'&&x.type!=='file'&&x.offsetParent!==null);const i=F.indexOf(t);
+    e.preventDefault();t.dispatchEvent(new Event('change',{bubbles:true}));if(i>=0&&i<F.length-1){const n=F[i+1];n.focus();if(n.select&&n.tagName==='INPUT')try{n.select()}catch(_){}}else{const b=[...M.querySelectorAll('.acts .btn.pri')].pop();if(b)b.focus()}}
+});
+function showKeys(){openModal(`<h2>ปุ่มลัดแป้นพิมพ์</h2><table style="width:100%;font-size:15px">${[['Enter','ไปช่องถัดไป (ในหน้าบันทึก)'],['F2 หรือ Ctrl+S','บันทึกเอกสาร'],['Esc','ยกเลิก / ปิดหน้าต่าง'],['F3 หรือ Ctrl+F','ค้นหาในหน้ารายการ'],['F4','สร้างเอกสารใหม่ของหน้านั้น'],['F1','ดูปุ่มลัดทั้งหมด']].map(([k,v])=>`<tr><td style="padding:6px 0;width:150px"><kbd style="background:#EEF0F4;border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-family:inherit">${k}</kbd></td><td>${v}</td></tr>`).join('')}</table><div class="acts"><button class="btn pri" onclick="closeModal()">ตกลง</button></div>`)}
 function askConfirm(title,msg,btn,fn,danger){openModal(`<h2>${title}</h2><div>${msg}</div><div class="acts"><button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn pri" ${danger?'style="background:var(--bad);border-color:var(--bad)"':''} id="cfm">${btn}</button></div>`);$('#cfm').onclick=fn}
 
 /* ================= pickers ================= */
@@ -1837,7 +1851,7 @@ function aging(items){const b=[0,0,0,0,0];items.forEach(([due,amt])=>{const d=du
 function vAging(){
   const t=UI.agTab||(UI.agTab='ar');
   $('#topAct').innerHTML=`<button class="btn pri" onclick="exportXlsx('fin')">⬇ Excel (ทุกรายงาน)</button>`;
-  const tabs=`<div class="tabs"><a href="javascript:void 0" class="${t==='ar'?'on':''}" onclick="UI.agTab='ar';render()">ลูกหนี้คงค้าง</a><a href="javascript:void 0" class="${t==='ap'?'on':''}" onclick="UI.agTab='ap';render()">เจ้าหนี้คงค้าง</a><a href="javascript:void 0" class="${t==='dep'?'on':''}" onclick="UI.agTab='dep';render()">เงินมัดจำคงเหลือ</a></div>`;
+  const tabs=`<div class="tabs"><a href="javascript:void 0" class="${t==='ar'?'on':''}" onclick="UI.agTab='ar';route()==='ar'?render():location.hash='ar'">ลูกหนี้คงค้าง</a><a href="javascript:void 0" class="${t==='ap'?'on':''}" onclick="UI.agTab='ap';route()==='ap'?render():location.hash='ap'">เจ้าหนี้คงค้าง</a><a href="javascript:void 0" class="${t==='dep'?'on':''}" onclick="UI.agTab='dep';render()">เงินมัดจำคงเหลือ</a></div>`;
   if(t==='dep'){const sec=(coll,title,who)=>{const rs=depList(coll).filter(o=>o.left>0.005).sort((a,b)=>a.s.date.localeCompare(b.s.date));const tot=r2(rs.reduce((a,o)=>a+o.left,0));
       return `<h3 style="margin:14px 0 6px">${title}</h3><div class="tablewrap">${rs.length?`<table><tr><th>เลขที่</th><th>วันที่</th><th>${who}</th><th>อ้างอิง</th><th>รายละเอียด</th><th class="num">มัดจำ (ก่อน VAT)</th><th class="num">หักแล้ว</th><th class="num">คงเหลือ</th></tr>${rs.map(({s,left})=>`<tr class="click" onclick="${coll==='receipts'?'viewReceipt':'viewPayment'}('${s.id}')"><td>${esc(s.no)}</td><td>${thDate(s.date)}</td><td>${esc(ctName(s.contactId))}</td><td>${esc((C().docs[s.dep.refId]||{}).no||'-')}</td><td class="muted" style="font-size:13px">${esc(s.dep.desc||'')}</td><td class="num">${money(depCalc(s).base)}</td><td class="num">${money(r2(depCalc(s).base-left))}</td><td class="num"><b>${money(left)}</b></td></tr>`).join('')}<tr class="tot"><td colspan="7">รวม</td><td class="num">${money(tot)}</td></tr></table>`:'<div class="empty">ไม่มี</div>'}</div>`};
     return tabs+`<p class="muted" style="margin-top:0">เงินมัดจำที่ยังไม่ได้นำไปหักในใบแจ้งหนี้ / บิลซื้อ</p>`+sec('receipts','รับเงินมัดจำจากลูกค้า (บัญชี 2190)','ลูกค้า')+sec('payments','จ่ายเงินมัดจำให้ผู้ขาย (บัญชี 1160)','ผู้ขาย')}
