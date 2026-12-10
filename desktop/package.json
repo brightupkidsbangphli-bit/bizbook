@@ -1,7 +1,7 @@
 {
   "name": "bizbook",
   "productName": "BizBook",
-  "version": "3.9.5",
+  "version": "3.9.6",
   "description": "BizBook บัญชีกิจการ",
   "author": "BizBook",
   "main": "app/main.js",
